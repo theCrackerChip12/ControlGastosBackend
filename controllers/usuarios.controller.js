@@ -96,10 +96,13 @@ class UsuarioController {
         respuesta.nombre,
         respuesta.correo,
       );
+
+      const isProd = process.env.NODE_ENV === "production";
+
       return res
         .cookie(process.env.COOKIE_NAME, token, {
           httpOnly: true,
-          sameSite: "strict",
+          sameSite: isProd ? "none" : "lax",
           maxAge: 60 * 60 * 1000,
         })
         .json({
