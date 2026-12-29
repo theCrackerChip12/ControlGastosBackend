@@ -103,6 +103,8 @@ class UsuarioController {
         .cookie(process.env.COOKIE_NAME, token, {
           httpOnly: true,
           sameSite: isProd ? "none" : "lax",
+          secure: isProd,
+          path: "/",
           maxAge: 60 * 60 * 1000,
         })
         .json({

@@ -10,6 +10,7 @@ import { route as CategoriaRoute } from "./routes/categorias.route.js";
 import { route as UnidadesRoute } from "./routes/unidades.route.js";
 
 const app = express();
+
 app.use(express.json());
 app.use(
   cors({
@@ -24,6 +25,8 @@ app.use(cookieParser());
 try {
   const PUERTO = process.env.PORT;
   const DIRECCION = process.env.RUTA;
+
+  app.set("trust proxy", 1);
 
   app.use("/usuario", UsuarioRoute);
   app.use("/gastos", GastosRoute);
