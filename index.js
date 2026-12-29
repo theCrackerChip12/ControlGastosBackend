@@ -13,7 +13,10 @@ const app = express();
 app.use(express.json());
 app.use(
   cors({
-    allowedHeaders: "*",
+    origin: ["http://localhost:5173", "*"],
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true,
   }),
 );
 app.use(cookieParser());
@@ -30,4 +33,6 @@ try {
   app.listen(PUERTO, () => {
     console.log(`Escuchando en ${DIRECCION}`);
   });
-} catch (e) {}
+} catch (e) {
+  console.log(e.message);
+}
