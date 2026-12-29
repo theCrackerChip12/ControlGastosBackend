@@ -5,10 +5,10 @@ class UsuarioModel {
   static async listarUsuarioCorreo(correo) {
     try {
       const sql =
-        "SELECT id_usuario, nombre, correo, contrasenia FROM usuario WHERE correo = ?";
+        "SELECT id_usuario, nombre, correo, contrasenia FROM usuario WHERE correo = $1";
       const valores = [correo];
-      const [rows] = await pool.query(sql, valores);
-      if (!rows.length > 0) return [];
+      const { rows } = await pool.query(sql, valores);
+      if (!rows.length) return [];
       return rows;
     } catch (e) {
       throw e;
@@ -18,7 +18,7 @@ class UsuarioModel {
     try {
       const usuario_contra_hash = await bcrypt.hash(usuario.contrasenia, 12);
       const sql =
-        "INSERT INTO usuario (nombre, correo, contrasenia) VALUES (?, ?, ?)";
+        "INSERT INTO usuario (nombre, correo, contrasenia) VALUES ($1, $2, $3)";
       const valores = [usuario.nombre, usuario.correo, usuario_contra_hash];
       await pool.query(sql, valores);
       return true;
@@ -30,10 +30,10 @@ class UsuarioModel {
     try {
       const usuario_contra_hash = await bcrypt.hash(usuario.contrasenia, 12);
       const sql =
-        "UPDATE usuarios SET nombre = ?, correo = ?, contrasenia = ? WHERE id = ?";
+        "UPDATE usuario SET nombre = $1, correo = $2, contrasenia = $3 WHERE id_usuario = $4";
       const valores = [usuario.nombre, usuario.correo, usuario_contra_hash, id];
-      const [result] = await pool.query(sql, valores);
-      if (!result.affectedRows) {
+      const { rowCount } = await pool.query(sql, valores);
+      if (!rowCount) {
         return false;
       }
       return true;
@@ -43,10 +43,10 @@ class UsuarioModel {
   }
   async eliminar(id) {
     try {
-      const sql = " DELETE FROM usuario WHERE id_usuario = ? ";
+      const sql = "DELETE FROM usuario WHERE id_usuario = $1";
       const valores = [id];
-      const [result] = await pool.query(sql, valores);
-      if (!result.affectedRows) {
+      const { rowCount } = await pool.query(sql, valores);
+      if (!rowCount) {
         return false;
       }
       return true;
@@ -57,7 +57,7 @@ class UsuarioModel {
   async iniciarSesion(correo, contrasenia) {
     try {
       const respuesta = await UsuarioModel.listarUsuarioCorreo(correo);
-      if (!respuesta.length > 0) return false;
+      if (!respuesta.length) return false;
       const coincidencia = await bcrypt.compare(
         contrasenia,
         respuesta[0].contrasenia,

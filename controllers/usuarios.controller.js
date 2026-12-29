@@ -74,7 +74,6 @@ class UsuarioController {
         mensaje: "Usuario no encontrado",
       });
     } catch (e) {
-      console.log(e);
       return res.status(500).json({
         mensaje: "Hubo un error",
       });
@@ -107,7 +106,6 @@ class UsuarioController {
           mensaje: "Inicio de sesión correcto",
         });
     } catch (e) {
-      console.log(e);
       return res.status(500).json({
         mensaje: "Hubo un error",
       });

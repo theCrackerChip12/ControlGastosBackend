@@ -6,6 +6,8 @@ import cookieParser from "cookie-parser";
 /* Rutas */
 import { route as UsuarioRoute } from "./routes/usuarios.route.js";
 import { route as GastosRoute } from "./routes/gastos.route.js";
+import { route as CategoriaRoute } from "./routes/categorias.route.js";
+import { route as UnidadesRoute } from "./routes/unidades.route.js";
 
 const app = express();
 app.use(express.json());
@@ -22,6 +24,8 @@ try {
 
   app.use("/usuario", UsuarioRoute);
   app.use("/gastos", GastosRoute);
+  app.use("/categorias", CategoriaRoute);
+  app.use("/unidades", UnidadesRoute);
 
   app.listen(PUERTO, () => {
     console.log(`Escuchando en ${DIRECCION}`);

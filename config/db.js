@@ -1,13 +1,7 @@
-import mysql from "mysql2/promise.js";
+import pg from "pg";
 
-export const pool = mysql.createPool({
-  host: process.env.DB_HOST,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASS,
-  database: process.env.DB_NAME,
-  port: process.env.DB_PORT,
-  connectionLimit: 10,
-  waitForConnections: true,
-  queueLimit: 0,
+const { Pool } = pg;
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
 });
-

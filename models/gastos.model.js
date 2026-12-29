@@ -3,89 +3,89 @@ import { pool } from "../config/db.js";
 class GastosModel {
   async obtenerGastos(idUsuario) {
     try {
-      const sql = `SELECT gasto_total.fecha, gasto_total.total, gasto.fecha, gasto.descripcion, gasto.precio, gasto.fecha_vencimiento, gasto_unidad.costo_unidad, gasto_unidad.cantidad_unidad 
-FROM gasto_total 
-LEFT JOIN gasto ON gasto_total.id_gasto_total = gasto.id_gasto_total
-LEFT JOIN gasto_unidad ON gasto.id_gasto = gasto_unidad.id_gasto
-WHERE gasto_total.id_usuario = ?
-ORDER BY gasto_total.fecha DESC`;
+      const sql = `SELECT gasto.id_gasto, gasto.fecha, gasto.descripcion, gasto.precio, gasto.fecha_vencimiento, gasto_unidad.costo_unidad, gasto_unidad.cantidad_unidad 
+      FROM gasto
+      LEFT JOIN gasto_unidad ON gasto.id_gasto = gasto_unidad.id_gasto
+      WHERE gasto.id_usuario = $1
+      ORDER BY gasto.fecha DESC`;
       const valores = [idUsuario];
-      const [result] = await pool.query(sql, valores);
-      return result;
+      const gastos = (await pool.query(sql, valores)).rows;
+      return gastos;
     } catch (e) {
       throw e;
     }
   }
-  async insertarGastoTotal(registros) {
-    try {
-      const mapaFechas = new Map();
-      registros.forEach((registro) => {
-        if (!mapaFechas.has(registro.fecha)) {
-          mapaFechas.set(registro.fecha, registro.precio);
-        } else {
-          let valoresAnteriores = mapaFechas.get(registro.fecha);
-          mapaFechas.set(
-            registro.fecha,
-            (valoresAnteriores += registro.precio),
-          );
-        }
-      });
-
-      const mapaFechasObjetos = new Map();
-      registros.forEach((registro) => {
-        if (!mapaFechasObjetos.has(registro.fecha)) {
-          mapaFechasObjetos.set(registro.fecha, [registro]);
-        } else {
-          let valoresAnteriores = mapaFechasObjetos.get(registro.fecha);
-          mapaFechasObjetos.set(registro.fecha, [
-            ...valoresAnteriores,
-            registro,
-          ]);
-        }
-      });
-
-      const sql =
-        "INSERT INTO gasto_total (fecha, total, id_usuario) VALUES (?, ?, ?)";
-      const sqlUpdate =
-        "UPDATE gasto_total SET total = ? WHERE id_gasto_total = ?";
-      let idGastoTotalObtenido;
-      for (const [clave, valor] of mapaFechas) {
-        const historial = await GastosModel.obtenerRegistroPorFecha(clave, 3);
-        if (historial.length > 0) {
-          const { id_gasto_total, total } = historial[0];
-          const valorAct = parseFloat(total) + valor;
-          const valores = [valorAct, id_gasto_total];
-          idGastoTotalObtenido = id_gasto_total;
-          await pool.query(sqlUpdate, valores);
-        } else {
-          const valores = [clave, valor, 3];
-          const [result] = await pool.query(sql, valores);
-          idGastoTotalObtenido = result.insertId;
-        }
-        await GastosModel.insertarGasto(
-          idGastoTotalObtenido,
-          mapaFechasObjetos.get(clave),
-        );
-      }
-    } catch (e) {
-      throw e;
-    }
-  }
-
-  static async insertarGasto(idGastoTotal, registros) {
+  async actualizarGasto(idUsuario, registroActualizado) {
     try {
       const sql =
-        "INSERT INTO gasto (fecha, descripcion, precio, id_gasto_total, id_categoria) VALUES (?, ?, ?, ?, 1)";
-      for (const valor of registros) {
+        "UPDATE gasto SET fecha = $1, descripcion = $2, precio = $3, fecha_vencimiento = $4, id_categoria = $5 WHERE id_gasto = $6 AND id_usuario = $7";
+      const valores = [
+        registroActualizado.fecha,
+        registroActualizado.descripcion,
+        registroActualizado.precio,
+        registroActualizado.fecha_vencimiento,
+        registroActualizado.id_categoria,
+        registroActualizado.id_gasto,
+        idUsuario,
+      ];
+      const { rowCount } = await pool.query(sql, valores);
+      if (!rowCount) return false;
+      if (
+        registroActualizado.costo_unidad &&
+        registroActualizado.cantidad_unidad
+      ) {
+        const sql =
+          "UPDATE gasto_unidad SET costo_unidad = $1, cantidad_unidad = $2, id_unidad = $3 WHERE id_gasto = $4";
         const valores = [
-          valor.fecha,
-          valor.descripcion,
-          valor.precio,
-          idGastoTotal,
+          registroActualizado.costo_unidad,
+          registroActualizado.cantidad_unidad,
+          registroActualizado.id_unidad,
+          registroActualizado.id_gasto,
         ];
-        const [result] = await pool.query(sql, valores);
-        if (valor.costo_unidad || valor.cantidad_unidad) {
-          await GastosModel.insertarGastoUnidad(result.insertId, valor);
+        const { rowCount } = await pool.query(sql, valores);
+        if (!rowCount) return false;
+
+        const sqlUpdatePrecio =
+          "UPDATE gasto SET precio = gasto_unidad.costo_unidad * gasto_unidad.cantidad_unidad WHERE id_gasto = $1";
+        const valoresUpdatePrecio = [registroActualizado.id_gasto];
+        const actualizacion = (
+          await pool.query(sqlUpdatePrecio, valoresUpdatePrecio)
+        ).rowCount;
+        if (!actualizacion) return false;
+      }
+      return true;
+    } catch (e) {
+      throw e;
+    }
+  }
+
+  async eliminarGasto(idUsuario, idGasto) {
+    try {
+      const sql = `DELETE FROM gasto WHERE id_gasto = $1 AND id_usuario = $2`;
+      const valores = [idGasto, idUsuario];
+      const {rows} = await pool.query(sql, valores);
+      return rows;
+    } catch (e) {
+      throw e;
+    }
+  }
+
+  async insertarGasto(idUsuario, registros) {
+    try {
+      const sql =
+        "INSERT INTO gasto (fecha, descripcion, precio, fecha_vencimiento, id_usuario, id_categoria) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id_gasto";
+      for (const registro of registros) {
+        const valores = [
+          registro.fecha,
+          registro.descripcion,
+          registro.precio,
+          registro.fecha_vencimiento,
+          idUsuario,
+          registro.id_categoria
+        ];
+        const { rows } = await pool.query(sql, valores);
+        if (registro.costo_unidad || registro.cantidad_unidad) {
+          await GastosModel.insertarGastoUnidad(rows[0].id_gasto, registro);
         }
       }
     } catch (e) {
@@ -96,25 +96,14 @@ ORDER BY gasto_total.fecha DESC`;
   static async insertarGastoUnidad(idGasto, registro) {
     try {
       const sql =
-        "INSERT INTO gasto_unidad (costo_unidad, cantidad_unidad, id_gasto, id_unidad) VALUES (?, ?, ?, 1)";
+        "INSERT INTO gasto_unidad (costo_unidad, cantidad_unidad, id_gasto, id_unidad) VALUES ($1, $2, $3, $4)";
       const valores = [
         registro.costo_unidad,
         registro.cantidad_unidad,
         idGasto,
+        registro.id_unidad
       ];
-      const [result] = await pool.query(sql, valores);
-    } catch (e) {
-      throw e;
-    }
-  }
-
-  static async obtenerRegistroPorFecha(fecha, id_usuario) {
-    try {
-      const sql =
-        "SELECT id_gasto_total, total FROM gasto_total WHERE fecha = ? AND id_usuario = ?";
-      const valores = [fecha, id_usuario];
-      const [result] = await pool.query(sql, valores);
-      return result;
+      await pool.query(sql, valores);
     } catch (e) {
       throw e;
     }
